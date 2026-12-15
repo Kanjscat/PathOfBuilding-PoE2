@@ -906,12 +906,16 @@ function ConfigTabClass:Load(xml, fileName)
 	self.configSets = { }
 	self.configSetOrderList = { 1 }
 
+	-- Inputs read from the file, per config set (config sets start filled with default values)
+	local savedInput = { }
 	local function setInputAndPlaceholder(node, configSetId)
 		if node.elem == "Input" then
 			if not node.attrib.name then
 				launch:ShowErrMsg("^1Error parsing '%s': 'Input' element missing name attribute", fileName)
 				return true
 			end
+			savedInput[configSetId] = savedInput[configSetId] or { }
+			savedInput[configSetId][node.attrib.name] = true
 			if node.attrib.number then
 				self.configSets[configSetId].input[node.attrib.name] = tonumber(node.attrib.number)
 			elseif node.attrib.string then
@@ -995,6 +999,19 @@ function ConfigTabClass:Load(xml, fileName)
 			configSet.customModsList = { { title = "Default", enabled = true, text = "" } }
 		end
 		if configSet.input then
+			-- Quest rewards renamed or moved in 1.0 keep the choice saved under their old key
+			for _, quest in ipairs(data.questRewards) do
+				local key = "quest" .. quest.Description .. quest.Area .. quest.Info
+				for _, legacyKey in ipairs(quest.LegacyKeys or { }) do
+					if configSet.input[legacyKey] ~= nil then
+						if not (savedInput[configSetId] and savedInput[configSetId][key]) then
+							configSet.input[key] = configSet.input[legacyKey]
+						end
+						configSet.input[legacyKey] = nil
+					end
+				end
+			end
+			configSet.input["questInterlude 2QimahSeven Pillars"] = nil -- removed in 1.0
 			if configSet.input.reservedDarkness then
 				configSet.input.reservedNightguard = configSet.input.reservedNightguard or configSet.input.reservedDarkness
 				configSet.input.reservedDarkness = nil
